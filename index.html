@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-AI ChatBot | Kumar Harsh</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--a:#5b4bd6;--side:#1f2540;--bg:#f5f6fb;--card:#fff;--ink:#1c2033;--mute:#697089}
+@media(prefers-color-scheme:dark){:root{--side:#12152a;--bg:#171a2b;--card:#222640;--ink:#eceefa;--mute:#9aa1bd;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--ink);height:100dvh;display:flex;flex-direction:column}
+.app{flex:1;display:flex;min-height:0}
+aside{width:270px;background:var(--side);color:#fff;padding:18px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+h1{font-size:21px;margin-bottom:8px}
+button,.up{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 12px;background:#ffffff14;color:#fff;text-align:left}
+.bot small{display:block;opacity:.7}
+.bot.on{background:var(--a)}
+.up{border:1px dashed #ffffff66;text-align:center;margin-top:10px}
+input[type=file]{position:absolute;opacity:0;width:1px}
+.up:focus-within,button:focus-visible{outline:2px solid #fff}
+#doc{font-size:13px;opacity:.85;overflow-wrap:anywhere}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{padding:14px 20px;background:var(--card);border-top:4px solid var(--a);font-weight:600}
+#log{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.m{max-width:min(70ch,88%);padding:11px 15px;border-radius:14px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:var(--a);color:#fff}
+.err{border:1px solid #d9534f;color:#d9534f}
+form{display:flex;gap:8px;padding:14px 20px;background:var(--card)}
+#q{flex:1;min-width:0;font:inherit;padding:11px 14px;border-radius:10px;border:1px solid var(--mute);background:var(--bg);color:var(--ink)}
+#send{background:var(--a)}
+footer{padding:9px 20px;background:var(--side);color:#fff;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:13px}
+footer a{color:inherit}
+@media(max-width:700px){.app{flex-direction:column}aside{width:auto;max-height:38dvh}}
+</style></head><body>
+<div class="app">
+<aside>
+<h1>Multi-AI ChatBot</h1>
+<div id="bots" style="display:contents"></div>
+<label class="up">Upload PDF or TXT<input type="file" id="file" accept=".pdf,.txt"></label>
+<div id="doc"></div>
+<button id="drop" hidden>Remove file</button>
+<button id="clear">Clear chat</button>
+<button id="export">Export chat</button>
+</aside>
+<main>
+<header id="title"></header>
+<div id="log" aria-live="polite"></div>
+<form id="form"><input id="q" placeholder="Type your message" aria-label="Message" autocomplete="off" maxlength="4000"><button id="send">Send</button></form>
+</main>
+</div>
+<footer><span>Made by Kumar Harsh</span><span><a href="mailto:kh949118@gmail.com">kh949118@gmail.com</a> &nbsp; <a href="tel:9279157296">9279157296</a></span></footer>
+<script>
+const $=id=>document.getElementById(id);
+const BOTS={general:['🧠 General AI','Any topic','#5b4bd6'],news:['📰 News Assistant','Current headlines','#c2410c'],health:['💊 Health & Wellness','Wellness tips','#0f7b5f'],shop:['🛒 E-commerce','Product suggestions','#b0246f'],travel:['✈️ Travel & Hospitality','Trip planning','#0b6fa4']};
+const chats={};let mode='general',chunks=[],busy=false;
+for(const k in BOTS){chats[k]=[];const b=document.createElement('button');b.className='bot';b.dataset.k=k;b.innerHTML=`${BOTS[k][0]}<small>${BOTS[k][1]}</small>`;b.onclick=()=>{mode=k;render()};$('bots').append(b)}
+function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').append(d);$('log').scrollTop=1e9;return d}
+function render(){document.documentElement.style.setProperty('--a',BOTS[mode][2]);$('title').textContent=BOTS[mode][0];
+document.querySelectorAll('.bot').forEach(b=>b.classList.toggle('on',b.dataset.k===mode));
+$('log').innerHTML='';bubble('','Ask me anything, or upload a PDF and ask about it.');chats[mode].forEach(m=>bubble(m.role,m.content))}
+// pick the chunks that share the most words with the question
+function relevant(q){const w=q.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[];
+const s=chunks.map((t,i)=>({t,i,n:w.filter(x=>t.toLowerCase().includes(x)).length}));
+if(chunks.length>8&&/summar|overview|whole|entire/i.test(q)){const step=chunks.length/8;return Array.from({length:8},(_,i)=>chunks[Math.floor(i*step)]).join('\n---\n')}
+return s.sort((a,b)=>b.n-a.n||a.i-b.i).slice(0,8).sort((a,b)=>a.i-b.i).map(x=>x.t).join('\n---\n')}
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+if(f.size>10e6){$('doc').textContent='File is over 10 MB. Choose a smaller one.';return}
+$('doc').textContent='Reading '+f.name+'…';
+try{let text='';
+if(/\.pdf$/i.test(f.name)){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+for(let p=1;p<=pdf.numPages;p++){const c=await(await pdf.getPage(p)).getTextContent();text+=`\n[Page ${p}] `+c.items.map(i=>i.str).join(' ')}}
+else text=await f.text();
+if(!text.replace(/\[Page \d+\]/g,'').trim()){$('doc').textContent='No text found. Scanned PDFs need OCR first.';chunks=[];$('drop').hidden=true;return}
+chunks=text.match(/[\s\S]{1,1500}/g);$('doc').textContent='Using '+f.name;$('drop').hidden=false}
+catch{$('doc').textContent='Could not read that file. Try another one.'}};
+$('drop').onclick=()=>{chunks=[];$('doc').textContent='';$('drop').hidden=true};
+$('clear').onclick=()=>{if(busy)return;chats[mode]=[];render()};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([chats[mode].map(m=>m.role+': '+m.content).join('\n\n')],{type:'text/plain'}));a.download=mode+'-chat.txt';a.click()};
+$('form').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q||busy)return;
+busy=true;$('send').disabled=true;$('q').value='';const m=mode,h=chats[m];h.push({role:'user',content:q});render();const wait=bubble('','Thinking…');
+let error;
+try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:m,messages:h.slice(-10),context:chunks.length?relevant(q):''})});
+const d=await r.json().catch(()=>({error:'Server error '+r.status}));if(d.reply)h.push({role:'assistant',content:d.reply});else error=d.error}
+catch{error='Network error. Check your connection and try again.'}
+busy=false;$('send').disabled=false;
+if(error){h.pop();if(m===mode){wait.className='m err';wait.textContent=error;$('q').value=q}}else if(m===mode)render()};
+render();
+</script></body></html>
